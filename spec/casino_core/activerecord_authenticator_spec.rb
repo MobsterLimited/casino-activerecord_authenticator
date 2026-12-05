@@ -1,5 +1,6 @@
 require 'spec_helper'
 require 'casino/activerecord_authenticator'
+require 'tmpdir'
 
 describe CASino::ActiveRecordAuthenticator do
 
@@ -9,7 +10,7 @@ describe CASino::ActiveRecordAuthenticator do
     {
       connection: {
         adapter: 'sqlite3',
-        database: '/tmp/casino-test-auth.sqlite'
+        database: @database_path
       },
       table: 'users',
       username_column: 'username',
@@ -19,10 +20,20 @@ describe CASino::ActiveRecordAuthenticator do
     }
   end
   let(:faulty_options){ options.merge(table: nil) }
-  let(:connection_as_string) { options.merge(connection: 'sqlite3:/tmp/casino-test-auth.sqlite') }
-  let(:user_class) { described_class::TmpcasinotestauthsqliteUser }
+  let(:connection_as_string) { options.merge(connection: "sqlite3:#{@database_path}") }
+  let(:user_class) do
+    name = options[:model_name] || "#{@database_path.gsub(/[^a-zA-Z]+/, '')}_users".classify
+    described_class.const_get(name)
+  end
 
   subject { described_class.new(options) }
+
+  around do |example|
+    Dir.mktmpdir('casino-auth-') do |dir|
+      @database_path = File.join(dir, 'test.sqlite3')
+      example.run
+    end
+  end
 
   before do
     subject # ensure everything is initialized
